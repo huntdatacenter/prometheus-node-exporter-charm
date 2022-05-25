@@ -1,0 +1,27 @@
+type: charm
+parts:
+  charm:
+    plugin: reactive
+    source: .
+    build-snaps: [charm]
+    # prime:
+    #   - LICENSE
+    #   - README.md
+    #   - icon.svg
+    #   - config.yaml
+    #   - layer.yaml
+    #   - templates
+    #   - reactive
+    #   - lib
+    #   - metadata.yaml
+bases:
+  - build-on:
+      - name: "ubuntu"
+        channel: "20.04"
+    run-on:
+      - name: "ubuntu"
+        channel: "18.04"
+      - name: "ubuntu"
+        channel: "20.04"
+      - name: "ubuntu"
+        channel: "22.04"
