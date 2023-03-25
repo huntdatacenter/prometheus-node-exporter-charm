@@ -7,7 +7,6 @@
   - "monitoring"
   - "prometheus"
 "series":
-  - "xenial"
   - "bionic"
   - "focal"
   - "jammy"
