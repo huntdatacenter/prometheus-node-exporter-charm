@@ -1,3 +1,5 @@
+*.charm
+
 # Vim
 *.swp
 
