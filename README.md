@@ -2,7 +2,7 @@
 Reactive subordinate charm providing prometheus-node-exporter.
 
 
-# Usage
+## Usage
 This charm relates to the prometheus charm on the `scrape` interface, and provides a metrics endpoint for prometheus to scrape on port 9100 by default.
 
 A simple workflow to describe the usage of this charm is as follows:
@@ -18,7 +18,19 @@ juju add-relation prometheus-node-exporter ubuntu
 juju add-relation prometheus-node-exporter:scrape prometheus:scrape
 ```
 
-# Configuration
+## Custom node_exporter
+
+```
+pne_version=1.5.0
+# Arch: amd64 / arm64
+arch="$(dpkg --print-architecture)"
+wget "https://github.com/prometheus/node_exporter/releases/download/v${pne_version}/node_exporter-${pne_version}.linux-${arch}.tar.gz"
+tar -xzvf "node_exporter-${pne_version}.linux-${arch}.tar.gz" --strip-components=1 "node_exporter-${pne_version}.linux-${arch}/node_exporter"
+
+ls node_exporter
+```
+
+## Configuration
 
 Charm allows setting host and port to on which prometheus node exporter will listen. Host can be set also to "public" or "private" for charm to set according to unit.
 

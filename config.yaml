@@ -14,16 +14,36 @@
     "default": !!bool "false"
     "description": |
       Debug log level.
+  "cgroups-collector":
+    "type": "boolean"
+    "default": !!bool "false"
+    "description": |
+      Enable cgroups collector.
+      A summary of the number of active and enabled cgroups
+  "ethtool-collector":
+    "type": "boolean"
+    "default": !!bool "false"
+    "description": |
+      Enable ethtool collector.
+      Exposes network interface information and network driver statistics
+      equivalent to ethtool, ethtool -S, and ethtool -i.
+  "ksmd-collector":
+    "type": "boolean"
+    "default": !!bool "false"
+    "description": |
+      Enable ksmd collector.
+      Exposes kernel and system statistics from /sys/kernel/mm/ksm.
+  "lnstat-collector":
+    "type": "boolean"
+    "default": !!bool "false"
+    "description": |
+      Enable lnstat collector.
+      Exposes stats from /proc/net/stat/.
   "ntp-collector":
     "type": "boolean"
     "default": !!bool "false"
     "description": |
-      Enable NTP collector.
-  "nfs-collector":
-    "type": "boolean"
-    "default": !!bool "false"
-    "description": |
-      Enable NFS collector.
+      Enable NTP collector. NTP collector to be removed in node_exporter v2.0.0 [DEPRECATED].
   "supervisord-collector":
     "type": "boolean"
     "default": !!bool "false"
@@ -44,16 +64,7 @@
     "default": !!bool "false"
     "description": |
       Enable interrupts collector.
-  "bonding-collector":
-    "type": "boolean"
-    "default": !!bool "false"
-    "description": |
-      Enable bonding collector.
-  "megacli-collector":
-    "type": "boolean"
-    "default": !!bool "false"
-    "description": |
-      Enable megacli collector.
+      Exposes detailed interrupts statistics.
   "tcpstat-collector":
     "type": "boolean"
     "default": !!bool "false"
@@ -69,21 +80,12 @@
     "default": !!bool "false"
     "description": |
       Enable qdisc collector.
-  "ksmt-collector":
-    "type": "boolean"
-    "default": !!bool "false"
-    "description": |
-      Enable ksmt collector.
   "logind-collector":
     "type": "boolean"
     "default": !!bool "false"
     "description": |
       Enable logind collector.
-  "gmond-collector":
-    "type": "boolean"
-    "default": !!bool "false"
-    "description": |
-      Enable gmond collector.
+      Exposes session counts from logind.
   "drbd-collector":
     "type": "boolean"
     "default": !!bool "false"
@@ -94,3 +96,15 @@
     "default": !!bool "false"
     "description": |
       Enable buddyinfo collector.
+  "sysctl-collector":
+    "type": "boolean"
+    "default": !!bool "false"
+    "description": |
+      Enable sysctl collector.
+      Expose sysctl values from /proc/sys.
+      Use --collector.sysctl.include(-info) in customflags to configure.
+  "custom-flags":
+    "type": "string"
+    "default": !!str ""
+    "description": |
+      Custom node_exporter flags

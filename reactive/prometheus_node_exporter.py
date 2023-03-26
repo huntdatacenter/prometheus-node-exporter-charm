@@ -37,16 +37,19 @@ from charms.reactive.relations import endpoint_from_flag, endpoint_from_name
 def render_default_config():
     enabled_collectors = []
     for collector in [
-        'ntp', 'nfs', 'supervisord', 'systemd', 'mountstats', 'interrupts',
-        'bonding', 'megacli', 'tcpstat', 'runit', 'qdisc', 'ksmt', 'logind',
-        'gmond', 'drbd', 'buddyinfo'
+        'ntp', 'supervisord', 'systemd', 'mountstats', 'interrupts',
+        'tcpstat', 'runit', 'qdisc', 'ksmd', 'logind', 'lnstat',
+        'drbd', 'buddyinfo', 'ethtool', 'sysctl', 'cgroups'
     ]:
         if config('{}-collector'.format(collector)):
             enabled_collectors.append(collector)
 
+    custom_flags = config('custom-flags') if config('custom-flags') else ""
+
     ctxt = {
         'debug': config('debug'),
         'collectors': enabled_collectors,
+        'flags': custom_flags,
     }
     render(
         'prometheus-node-exporter-default.tmpl',
