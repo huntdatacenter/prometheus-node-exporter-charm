@@ -56,13 +56,21 @@ ssh:  ## Connect into the VM
 destroy:  ## Destroy the VM
 	multipass delete -v --purge $(VM_NAME)
 
+login:
+	charmcraft login --export ~/charmcraft-auth; export CHARMCRAFT_AUTH=$(cat ~/charmcraft-auth)
+
+upload: login build  ## Build and upload charm: make resource=node-exporter:3 upload
+	charmcraft upload --name huntdatacenter-prometheus-node-exporter --release latest/stable prometheus-node-exporter_ubuntu-20.04-amd64-arm64_ubuntu-22.04-amd64-arm64.charm --resource $(resource)
+
 
 lint: ## Run linter
 	tox -e lint
 
 
 build: ## Build charm
+	bash -c "git describe --tags --dirty --always > ./version"
 	tox -e build
+	rm -f ./version
 
 
 deploy: ## Deploy charm
