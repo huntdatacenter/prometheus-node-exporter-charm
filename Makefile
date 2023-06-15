@@ -1,5 +1,7 @@
 # Use one shell for all commands in a target recipe
 .ONESHELL:
+# Commands
+.PHONY: help build name list launch mount umount bootstrap up down ssh destroy lint upgrade force-upgrade
 # Set default goal
 .DEFAULT_GOAL := help
 # Use bash shell in Make instead of sh
@@ -13,7 +15,7 @@ CHARM_BUILD_DIR := /tmp/charm-builds
 CHARM_PATH := $(CHARM_BUILD_DIR)/$(CHARM_NAME)
 
 UBUNTU_VERSION = jammy
-MOUNT_TARGET = /vagrant
+MOUNT_TARGET = /home/ubuntu/vagrant
 DIR_NAME = "$(shell basename $(shell pwd))"
 VM_NAME = juju-dev--$(DIR_NAME)
 
@@ -39,7 +41,7 @@ bootstrap:
 	multipass exec $(VM_NAME) -- juju bootstrap localhost lxd --bootstrap-constraints arch=$(ARCH) \
 	&& multipass exec $(VM_NAME) -- juju add-model default
 
-up: launch mount bootstrap  ## Start a VM
+up: launch mount bootstrap ssh  ## Start a VM
 
 fwd:  ## Forward app port: make app=prometheus port=9090 fwd
 	$(eval VMIP := $(shell multipass exec $(VM_NAME) -- hostname -I | cut -d' ' -f1))
@@ -68,7 +70,7 @@ lint: ## Run linter
 
 
 build: ## Build charm
-	bash -c "git describe --tags --dirty --always > ./version"
+	# bash -c "git describe --tags --always > ./version"
 	tox -e build
 	rm -f ./version
 

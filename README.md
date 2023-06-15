@@ -24,10 +24,9 @@ juju add-relation prometheus-node-exporter:scrape prometheus:scrape
 pne_version=1.5.0
 # Arch: amd64 / arm64
 arch="$(dpkg --print-architecture)"
-wget "https://github.com/prometheus/node_exporter/releases/download/v${pne_version}/node_exporter-${pne_version}.linux-${arch}.tar.gz"
-tar -xzvf "node_exporter-${pne_version}.linux-${arch}.tar.gz" --strip-components=1 "node_exporter-${pne_version}.linux-${arch}/node_exporter"
+wget "https://github.com/prometheus/node_exporter/releases/download/v${pne_version}/node_exporter-${pne_version}.linux-${arch}.tar.gz" -O ../node_exporter.tar.gz
+(cd ..; tar -xzvf "node_exporter.tar.gz" --strip-components=1 "node_exporter-${pne_version}.linux-${arch}/node_exporter" && ls -la node_exporter && rm node_exporter.tar.gz)
 
-ls node_exporter
 ```
 
 ## Configuration

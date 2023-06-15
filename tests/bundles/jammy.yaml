@@ -2,18 +2,18 @@ series: jammy
 relations:
 - - prometheus-node-exporter:juju-info
   - ubuntu:juju-info
-- - prometheus-node-exporter:scrape
-  - prometheus:scrape
+- - prometheus-node-exporter:prometheus-manual-job
+  - prometheus:manual-jobs
 applications:
   prometheus:
     charm: prometheus2
-    channel: stable
-    revision: 48
+    channel: latest/stable
+    revision: 52
     num_units: 1
   prometheus-node-exporter:
-    charm: /tmp/charm-builds/prometheus-node-exporter
+    charm: ../../prometheus-node-exporter_ubuntu-20.04-amd64-arm64_ubuntu-22.04-amd64-arm64.charm
     resources:
-      node-exporter: "/tmp/node_exporter"
+      node-exporter: "../../../node_exporter"
   ubuntu:
     charm: huntdatacenter-ubuntu-lite
     num_units: 1
