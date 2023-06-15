@@ -1,4 +1,9 @@
 "options":
+  "job-name":
+    "type": "string"
+    "default": !!str "node-exporter"
+    "description": |
+      Default job name passed to prometheus scrape config
   "host":
     "type": "string"
     "default": !!str "0.0.0.0"

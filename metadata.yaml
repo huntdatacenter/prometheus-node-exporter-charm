@@ -14,6 +14,10 @@
     "interface": "juju-info"
     "scope": "container"
 "provides":
+  "prometheus-manual-job":
+    "interface": "prometheus-manual"
+  "prometheus-target":
+    "interface": "http"
   "scrape":
     "interface": "prometheus"
 "resources":

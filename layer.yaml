@@ -8,5 +8,6 @@
 "includes":
 - "layer:basic"
 - "interface:prometheus"
+- "interface:prometheus-manual"
 "repo": "https://github.com/CanonicalLtd/prometheus-node-exporter-charm"
 "is": "prometheus-node-exporter"
