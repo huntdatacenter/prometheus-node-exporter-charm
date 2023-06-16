@@ -7,6 +7,7 @@
     "python_packages": []
 "includes":
 - "layer:basic"
+- "interface:http"
 - "interface:prometheus"
 - "interface:prometheus-manual"
 "repo": "https://github.com/CanonicalLtd/prometheus-node-exporter-charm"

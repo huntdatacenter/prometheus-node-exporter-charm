@@ -13,9 +13,13 @@ juju deploy ubuntu
 
 juju deploy prometheus-node-exporter
 
-juju add-relation prometheus-node-exporter ubuntu
+juju integrate prometheus-node-exporter ubuntu
 
-juju add-relation prometheus-node-exporter:scrape prometheus:scrape
+juju integrate prometheus-node-exporter:prometheus-target prometheus:target
+
+# juju integrate prometheus-node-exporter:prometheus-manual-job prometheus:manual-jobs
+
+# juju integrate prometheus-node-exporter:scrape prometheus:scrape
 ```
 
 ## Custom node_exporter

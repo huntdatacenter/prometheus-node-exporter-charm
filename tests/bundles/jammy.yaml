@@ -1,9 +1,11 @@
 series: jammy
 relations:
+- - prometheus-node-exporter:prometheus-target
+  - prometheus:target
 - - prometheus-node-exporter:juju-info
   - ubuntu:juju-info
-- - prometheus-node-exporter:prometheus-manual-job
-  - prometheus:manual-jobs
+- - prometheus-node-exporter:juju-info
+  - app:juju-info
 applications:
   prometheus:
     charm: prometheus2
@@ -15,5 +17,8 @@ applications:
     resources:
       node-exporter: "../../../node_exporter"
   ubuntu:
+    charm: huntdatacenter-ubuntu-lite
+    num_units: 1
+  app:
     charm: huntdatacenter-ubuntu-lite
     num_units: 1

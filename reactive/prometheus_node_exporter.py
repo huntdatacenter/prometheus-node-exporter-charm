@@ -10,7 +10,8 @@ from charmhelpers.core.hookenv import (
     resource_get,
     status_set,
     unit_private_ip,
-    unit_public_ip
+    unit_public_ip,
+    application_name,
 )
 from charmhelpers.core.host import (
     add_group,
@@ -165,13 +166,13 @@ def prometheus_left():
 
 @when('prometheus-target.available')
 def configure_http(prometheus_target):
-    job_name = 'node-exporter'
+    job_name = application_name()
     log('Register target {}: {}:{}'.format(
         job_name,
         get_ip()[1],
-        config.get('port')
+        config('port')
     ))
-    open_port(config.get('port'))
+    open_port(config('port'))
     prometheus_target.configure(
         private_address=get_ip()[1],
         port=config('port')
