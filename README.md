@@ -1,13 +1,16 @@
 # prometheus-node-exporter
+
 Subordinate charm (ops framework) deploying [Prometheus node_exporter](https://github.com/prometheus/node_exporter) **1.13.1**.
 
 Supported bases: `ubuntu@22.04`, `ubuntu@24.04` and `ubuntu@26.04` (amd64 and arm64).
 
 
 ## Usage
+
 This charm relates to the prometheus charm on the `scrape` interface, and provides a metrics endpoint for prometheus to scrape on port 9100 by default.
 
 A simple workflow to describe the usage of this charm is as follows:
+
 ```bash
 juju deploy prometheus2 prometheus
 
@@ -41,6 +44,7 @@ touch empty && juju attach-resource prometheus-node-exporter node-exporter=./emp
 ```
 
 To build a custom override:
+
 ```
 pne_version=1.13.1
 # Arch: amd64 / arm64
@@ -77,6 +81,7 @@ make CHARM_BASE=26.04 deploy
 ```
 
 ### Copyright
+
 * James Beedy (c) 2017 <jamesbeedy@gmail.com>
 * Tilman Baumann (c) 2019 <tilman.baumann@canonical.com>
 
