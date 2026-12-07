@@ -1,44 +1,301 @@
+name: prometheus-node-exporter
 type: charm
+title: Prometheus Node Exporter
+summary: Prometheus node exporter component
+description: |
+  Subordinate charm deploying the Prometheus node_exporter
+  (https://github.com/prometheus/node_exporter) as a systemd service.
+
+  The charm ships node_exporter 1.13.1. A non-empty `node-exporter` resource
+  overrides the embedded binary.
+links:
+  source: https://github.com/huntdatacenter/prometheus-node-exporter-charm
+  issues: https://github.com/huntdatacenter/prometheus-node-exporter-charm/issues
+  contact: James Beedy <jamesbeedy@gmail.com>
+
+subordinate: true
+
+requires:
+  juju-info:
+    interface: juju-info
+    scope: container
+
+provides:
+  prometheus-manual-job:
+    interface: prometheus-manual
+  prometheus-target:
+    interface: http
+  scrape:
+    interface: prometheus
+
+resources:
+  node-exporter:
+    type: file
+    filename: node_exporter
+    description: |
+      Optional override of the node_exporter binary embedded in the charm
+      (https://github.com/prometheus/node_exporter/releases).
+      Attach an empty file to use the embedded node_exporter 1.13.1.
+
+platforms:
+  ubuntu@22.04:amd64:
+  ubuntu@22.04:arm64:
+  ubuntu@24.04:amd64:
+  ubuntu@24.04:arm64:
+  ubuntu@26.04:amd64:
+  ubuntu@26.04:arm64:
+
 parts:
   charm:
-    build-packages:
-      - tox
-      - libffi-dev
-      - libssl-dev
-      - python3-pip
-      - python3-dev
-      - python3-wheel
-      - python3-venv
-      - python3-testresources
-      - python3-pkg-resources
-    plugin: reactive
+    plugin: uv
     source: .
-    build-snaps: [charm]
-    # prime:
-    #   - LICENSE
-    #   - README.md
-    #   - icon.svg
-    #   - config.yaml
-    #   - layer.yaml
-    #   - templates
-    #   - reactive
-    #   - lib
-    #   - metadata.yaml
-bases:
-  - build-on:
-      - name: "ubuntu"
-        channel: "22.04"
-        architectures:
-          - amd64
-          - arm64
-    run-on:
-      - name: "ubuntu"
-        channel: "20.04"
-        architectures:
-          - amd64
-          - arm64
-      - name: "ubuntu"
-        channel: "22.04"
-        architectures:
-          - amd64
-          - arm64
+    build-snaps: [astral-uv]
+  node-exporter:
+    # Embed the upstream node_exporter release binary for the target arch.
+    plugin: nil
+    build-packages: [curl]
+    override-build: |
+      set -eu
+      version=1.13.1
+      case "${CRAFT_ARCH_BUILD_FOR}" in
+        amd64) sha256=5c00c5234f1ee45900b25539a5a0ab82146a098c15c16a4ec3bc855b597a6477 ;;
+        arm64) sha256=96d82b3b261803f89815b325601cbbc58f49cd8265617bfde1527211934bdd48 ;;
+        *) echo "unsupported architecture: ${CRAFT_ARCH_BUILD_FOR}" >&2; exit 1 ;;
+      esac
+      name="node_exporter-${version}.linux-${CRAFT_ARCH_BUILD_FOR}"
+      curl -fsSL -o node_exporter.tar.gz \
+        "https://github.com/prometheus/node_exporter/releases/download/v${version}/${name}.tar.gz"
+      echo "${sha256}  node_exporter.tar.gz" | sha256sum -c -
+      tar -xzf node_exporter.tar.gz "${name}/node_exporter" "${name}/LICENSE" "${name}/NOTICE"
+      install -D -m 0755 "${name}/node_exporter" "${CRAFT_PART_INSTALL}/bin/node_exporter"
+      install -D -m 0644 "${name}/LICENSE" "${CRAFT_PART_INSTALL}/bin/node_exporter.LICENSE"
+      install -D -m 0644 "${name}/NOTICE" "${CRAFT_PART_INSTALL}/bin/node_exporter.NOTICE"
+
+config:
+  options:
+    job-name:
+      type: string
+      default: node-exporter
+      description: |
+        Default job name passed to prometheus scrape config
+    host:
+      type: string
+      default: 0.0.0.0
+      description: |
+        IP to run metrics target on or set to "public" or "private" for juju to set IP
+    port:
+      type: int
+      default: 9100
+      description: |
+        Port to run metrics target on
+    debug:
+      type: boolean
+      default: false
+      description: |
+        Debug log level.
+    buddyinfo-collector:
+      type: boolean
+      default: false
+      description: |
+        Enable buddyinfo collector.
+        Exposes statistics of memory fragments as reported by /proc/buddyinfo.
+    cgroups-collector:
+      type: boolean
+      default: false
+      description: |
+        Enable cgroups collector.
+        A summary of the number of active and enabled cgroups
+    cpu-vulnerabilities-collector:
+      type: boolean
+      default: false
+      description: |
+        Enable cpu_vulnerabilities collector.
+        Exposes CPU vulnerability information from sysfs.
+    drbd-collector:
+      type: boolean
+      default: false
+      description: |
+        Enable drbd collector.
+        Exposes Distributed Replicated Block Device statistics (to version 8.4).
+    drm-collector:
+      type: boolean
+      default: false
+      description: |
+        Enable drm collector.
+        Exposes GPU metrics using sysfs / DRM; amdgpu is the only driver which exposes this information through DRM.
+    ethtool-collector:
+      type: boolean
+      default: false
+      description: |
+        Enable ethtool collector.
+        Exposes network interface information and network driver statistics
+        equivalent to ethtool, ethtool -S, and ethtool -i.
+    interrupts-collector:
+      type: boolean
+      default: false
+      description: |
+        Enable interrupts collector.
+        Exposes detailed interrupts statistics.
+    ksmd-collector:
+      type: boolean
+      default: false
+      description: |
+        Enable ksmd collector.
+        Exposes kernel and system statistics from /sys/kernel/mm/ksm.
+    lnstat-collector:
+      type: boolean
+      default: false
+      description: |
+        Enable lnstat collector.
+        Exposes stats from /proc/net/stat/.
+    logind-collector:
+      type: boolean
+      default: false
+      description: |
+        Enable logind collector.
+        Exposes session counts from logind.
+    meminfo-numa-collector:
+      type: boolean
+      default: false
+      description: |
+        Enable meminfo_numa collector.
+        Exposes memory statistics from /sys/devices/system/node/node[0-9]*/meminfo and numastat.
+    mountstats-collector:
+      type: boolean
+      default: false
+      description: |
+        Enable mountstats collector.
+        Exposes filesystem statistics from /proc/self/mountstats, including detailed NFS client statistics.
+    network-route-collector:
+      type: boolean
+      default: false
+      description: |
+        Enable network_route collector.
+        Exposes the routing table as metrics.
+    ntp-collector:
+      type: boolean
+      default: false
+      description: |
+        [DEPRECATED] Enable NTP collector.
+        Deprecated in node_exporter, to be removed in node_exporter v2.0.0.
+    nvmesubsystem-collector:
+      type: boolean
+      default: false
+      description: |
+        Enable nvmesubsystem collector.
+        Exposes NVMe over Fabrics subsystem path health metrics from /sys/class/nvme-subsystem/.
+    pcidevice-collector:
+      type: boolean
+      default: false
+      description: |
+        Enable pcidevice collector.
+        Exposes PCI devices' information including their link status and parent devices.
+    perf-collector:
+      type: boolean
+      default: false
+      description: |
+        Enable perf collector.
+        Exposes perf based metrics (dependent on kernel configuration and settings).
+        Use --collector.perf.* in custom-flags to configure.
+    processes-collector:
+      type: boolean
+      default: false
+      description: |
+        Enable processes collector.
+        Exposes aggregate process statistics from /proc.
+    qdisc-collector:
+      type: boolean
+      default: false
+      description: |
+        Enable qdisc collector.
+        Exposes queuing discipline statistics.
+    resctrl-collector:
+      type: boolean
+      default: false
+      description: |
+        Enable resctrl collector.
+        Exposes Intel RDT / AMD PQoS / ARM MPAM memory bandwidth and cache occupancy
+        monitoring counters from the resctrl filesystem root group (must be mounted).
+    runit-collector:
+      type: boolean
+      default: false
+      description: |
+        [DEPRECATED] Enable runit collector.
+        Deprecated in node_exporter, to be removed in node_exporter v2.0.0.
+    slabinfo-collector:
+      type: boolean
+      default: false
+      description: |
+        Enable slabinfo collector.
+        Exposes slab statistics from /proc/slabinfo.
+    softirqs-collector:
+      type: boolean
+      default: false
+      description: |
+        Enable softirqs collector.
+        Exposes detailed softirq statistics from /proc/softirqs.
+    supervisord-collector:
+      type: boolean
+      default: false
+      description: |
+        [DEPRECATED] Enable supervisord collector.
+        Deprecated in node_exporter, to be removed in node_exporter v2.0.0.
+    swap-collector:
+      type: boolean
+      default: false
+      description: |
+        Enable swap collector.
+        Exposes swap information from /proc/swaps.
+    sysctl-collector:
+      type: boolean
+      default: false
+      description: |
+        Enable sysctl collector.
+        Expose sysctl values from /proc/sys.
+        Use --collector.sysctl.include(-info) in custom-flags to configure.
+    systemd-collector:
+      type: boolean
+      default: false
+      description: |
+        Enable systemd collector.
+        Exposes service and system status from systemd.
+    tainted-collector:
+      type: boolean
+      default: false
+      description: |
+        Enable tainted collector.
+        Exposes kernel taint flags from /proc/sys/kernel/tainted.
+    tcpstat-collector:
+      type: boolean
+      default: false
+      description: |
+        Enable tcpstat collector.
+        Exposes TCP connection status information from /proc/net/tcp and /proc/net/tcp6.
+        (Warning: potential performance issues in high load situations.)
+    wifi-collector:
+      type: boolean
+      default: false
+      description: |
+        Enable wifi collector.
+        Exposes WiFi device and station statistics.
+    xfrm-collector:
+      type: boolean
+      default: false
+      description: |
+        Enable xfrm collector.
+        Exposes statistics from /proc/net/xfrm_stat.
+    zoneinfo-collector:
+      type: boolean
+      default: false
+      description: |
+        Enable zoneinfo collector.
+        Exposes NUMA memory zone metrics.
+    custom-flags:
+      type: string
+      default: ""
+      description: |
+        Additional node_exporter 1.13.1 flags, parsed with shell-like quoting
+        and appended after the flags generated by the charm (later flags win),
+        e.g. "--collector.systemd.unit-include='(ssh|cron)\.service'".
+        The charm checks the flags with node_exporter before restarting it
+        and blocks the unit if they are rejected.

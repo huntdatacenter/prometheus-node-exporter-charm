@@ -1,7 +1,7 @@
 # Use one shell for all commands in a target recipe
 .ONESHELL:
 # Commands
-.PHONY: help build name list launch mount umount bootstrap up down ssh destroy lint upgrade force-upgrade
+.PHONY: help build name list launch mount umount bootstrap up down ssh destroy lint upgrade force-upgrade unit
 # Set default goal
 .DEFAULT_GOAL := help
 # Use bash shell in Make instead of sh
@@ -13,8 +13,12 @@ CHARM_HOMEPAGE := https://github.com/huntdatacenter/prometheus-node-exporter-cha
 CHARM_BUGS_URL := https://github.com/huntdatacenter/prometheus-node-exporter-charm/issues
 CHARM_BUILD_DIR := /tmp/charm-builds
 CHARM_PATH := $(CHARM_BUILD_DIR)/$(CHARM_NAME)
+# Packed charm to deploy: make CHARM_BASE=24.04 deploy
+CHARM_BASE ?= 26.04
+CHARM_ARCH ?= $(shell dpkg --print-architecture 2>/dev/null || echo amd64)
+CHARM_FILE = ./$(CHARM_NAME)_ubuntu@$(CHARM_BASE)-$(CHARM_ARCH).charm
 
-UBUNTU_VERSION = jammy
+UBUNTU_VERSION = noble
 MOUNT_TARGET = /home/ubuntu/vagrant
 DIR_NAME = "$(shell basename $(shell pwd))"
 VM_NAME = juju-dev--$(DIR_NAME)
@@ -26,7 +30,7 @@ list:  ## List existing VMs
 	multipass list
 
 launch:
-	multipass launch $(UBUNTU_VERSION) -v --timeout 3600 --name $(VM_NAME) --memory 4G --cpus 4 --disk 20G --cloud-init juju.yaml \
+	multipass launch $(UBUNTU_VERSION) -v --timeout 3600 --name $(VM_NAME) --memory 4G --cpus 4 --disk 50G --cloud-init juju.yaml \
 	&& multipass exec $(VM_NAME) -- cloud-init status
 
 # MacOS: Assure allowed in System settings > Privacy > Full disk access for multipassd
@@ -61,8 +65,12 @@ destroy:  ## Destroy the VM
 login:
 	charmcraft login --export ~/charmcraft-auth; export CHARMCRAFT_AUTH=$(cat ~/charmcraft-auth)
 
-upload: login build  ## Build and upload charm: make resource=node-exporter:3 upload
-	charmcraft upload --name huntdatacenter-prometheus-node-exporter --release latest/stable prometheus-node-exporter_ubuntu-20.04-amd64-arm64_ubuntu-22.04-amd64-arm64.charm --resource $(resource)
+# Release with a resource revision holding an EMPTY file, so units use the embedded
+# node_exporter (a non-empty resource overrides it, e.g. old revisions' binaries).
+upload: login build  ## Build and upload charms: make resource=node-exporter:<empty-file-rev> upload
+	for charm in prometheus-node-exporter_*.charm; do \
+		charmcraft upload --name huntdatacenter-prometheus-node-exporter --release latest/stable "$$charm" --resource $(resource); \
+	done
 
 
 lint: ## Run linter
@@ -76,27 +84,31 @@ build: ## Build charm
 
 
 deploy: ## Deploy charm
-	juju deploy $(CHARM_BUILD_DIR)/$(CHARM_NAME)
+	juju deploy $(CHARM_FILE) --base ubuntu@$(CHARM_BASE)
 
 
 upgrade: ## Upgrade charm
-	juju upgrade-charm $(CHARM_NAME) --path $(CHARM_BUILD_DIR)/$(CHARM_NAME)
+	juju refresh $(CHARM_NAME) --path $(CHARM_FILE)
 
 
 force-upgrade: ## Force upgrade charm
-	juju upgrade-charm $(CHARM_NAME) --path $(CHARM_BUILD_DIR)/$(CHARM_NAME) --force-units
+	juju refresh $(CHARM_NAME) --path $(CHARM_FILE) --force-units
 
 
-test-xenial-bundle: ## Test Xenial bundle
-	tox -e test-xenial
+unit: ## Run unit tests
+	tox -e unit
 
 
-test-bionic-bundle: ## Test Bionic bundle
-	tox -e test-bionic
+test-jammy-bundle: ## Deploy Jammy (22.04) test bundle
+	tox -e test-jammy
 
 
-test-focal-bundle: ## Test Focal bundle
-	tox -e test-focal
+test-noble-bundle: ## Deploy Noble (24.04) test bundle
+	tox -e test-noble
+
+
+test-resolute-bundle: ## Deploy Resolute (26.04) test bundle
+	tox -e test-resolute
 
 
 push: clean build generate-repo-info ## Push charm to stable channel
