@@ -2,14 +2,17 @@ name: ci
 on:
   push:
     branches: master
+    tags: ['v*']
   pull_request:
     branches: master
+permissions:
+  contents: read
 jobs:
   lint:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
       - run: pip install tox
@@ -18,30 +21,66 @@ jobs:
   unit:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
       - run: pip install tox
       - name: Run unit tests
         run: tox -e unit
   build:
-    runs-on: ubuntu-24.04
+    # charmcraft builds each architecture natively, so arm64 needs an arm64 runner.
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
     needs: [lint, unit]
     strategy:
       fail-fast: false
       matrix:
         base: ['22.04', '24.04', '26.04']
+        arch: [amd64, arm64]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Set up LXD
         uses: canonical/setup-lxd@v0.1.2
       - name: Install charmcraft
         run: sudo snap install charmcraft --classic
       - name: Build charm
-        run: charmcraft pack --verbose --platform ubuntu@${{ matrix.base }}:amd64
+        run: charmcraft pack --verbose --platform ubuntu@${{ matrix.base }}:${{ matrix.arch }}
       - name: Upload charm artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
-          name: charm-ubuntu-${{ matrix.base }}-amd64
+          name: charm-ubuntu-${{ matrix.base }}-${{ matrix.arch }}
           path: ./*.charm
+          if-no-files-found: error
+  release:
+    # Push a tag like v1.13.1-1 to publish the charms as a GitHub Release.
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    needs: build
+    permissions:
+      contents: write
+    steps:
+      - name: Download charm artifacts
+        uses: actions/download-artifact@v8
+        with:
+          pattern: charm-*
+          path: dist
+          merge-multiple: true
+      - name: Checksums
+        working-directory: dist
+        run: |
+          ls -la
+          test "$(ls *.charm | wc -l)" -eq 6
+          sha256sum *.charm > SHA256SUMS
+          cat SHA256SUMS
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/*.charm dist/SHA256SUMS --clobber
+          else
+            gh release create "$TAG" dist/*.charm dist/SHA256SUMS \
+              --title "$TAG" --generate-notes --verify-tag
+          fi
