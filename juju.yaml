@@ -61,8 +61,4 @@ runcmd:
     sudo -u ubuntu HOME=/home/ubuntu juju
     sudo -u ubuntu bash -c "echo alias watch-juju=\'juju status --watch 3s\' >> /home/ubuntu/.bashrc"
 
-  - |
-    # Create symlink for compatibility but mount inside home so that juju snap can access
-    ln -sf /home/ubuntu/vagrant /vagrant
-
 final_message: "The system is finally up, after $UPTIME seconds"

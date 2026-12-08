@@ -19,7 +19,7 @@ CHARM_ARCH ?= $(shell dpkg --print-architecture 2>/dev/null || echo amd64)
 CHARM_FILE = ./$(CHARM_NAME)_ubuntu@$(CHARM_BASE)-$(CHARM_ARCH).charm
 
 UBUNTU_VERSION = resolute
-MOUNT_TARGET = /home/ubuntu/vagrant
+MOUNT_TARGET = /home/ubuntu/$(DIR_NAME)
 DIR_NAME = "$(shell basename $(shell pwd))"
 VM_NAME = juju-dev--$(DIR_NAME)
 
