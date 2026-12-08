@@ -30,8 +30,9 @@ list:  ## List existing VMs
 	multipass list
 
 launch:
+	# cloud-init exits 2 when done with recoverable errors (warnings, deprecations); fail only on real errors
 	multipass launch $(UBUNTU_VERSION) -v --timeout 3600 --name $(VM_NAME) --memory 4G --cpus 4 --disk 50G --cloud-init juju.yaml \
-	&& multipass exec $(VM_NAME) -- cloud-init status
+	&& { multipass exec $(VM_NAME) -- cloud-init status --long || [ $$? -eq 2 ]; }
 
 # MacOS: Assure allowed in System settings > Privacy > Full disk access for multipassd
 mount:
