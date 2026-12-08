@@ -80,6 +80,91 @@ charmcraft pack --platform ubuntu@26.04:amd64
 make CHARM_BASE=26.04 deploy
 ```
 
+## Releasing
+
+The charm is published on Charmhub as `huntdatacenter-prometheus-node-exporter`. Its own
+name (in `charmcraft.yaml`) is `prometheus-node-exporter`, so always pass `--name` when
+uploading.
+
+A release consists of six charm files (`ubuntu@22.04`, `ubuntu@24.04`, `ubuntu@26.04` for
+amd64 and arm64), each released together with the `node-exporter` resource.
+
+### 1. Build the charms (GitHub Release)
+
+charmcraft builds every architecture natively, so let CI build all six. Pushing a `v*` tag
+runs the `release` job in `.github/workflows/ci.yaml`, which attaches the charms and a
+`SHA256SUMS` file to a GitHub Release:
+
+```bash
+tag=v1.13.1-1
+git tag "$tag" && git push origin "$tag"
+
+# once the CI run has finished
+gh release download "$tag" --dir dist
+(cd dist && sha256sum -c SHA256SUMS)
+```
+
+### 2. Log in to Charmhub
+
+```bash
+charmcraft login
+charmcraft whoami
+```
+
+For non-interactive use (e.g. CI), export credentials and pass them via `CHARMCRAFT_AUTH`:
+
+```bash
+charmcraft login --export charmhub.auth --charm huntdatacenter-prometheus-node-exporter
+export CHARMCRAFT_AUTH="$(cat charmhub.auth)"
+```
+
+### 3. Upload an empty `node-exporter` resource (once)
+
+Units use the embedded node_exporter only when the attached `node-exporter` resource is
+empty, so release with a resource revision that holds an **empty file**, never one of the
+older binary revisions. Upload it once and reuse its revision for later releases:
+
+```bash
+charm=huntdatacenter-prometheus-node-exporter
+: > empty
+charmcraft upload-resource "$charm" node-exporter --filepath ./empty
+charmcraft resource-revisions "$charm" node-exporter   # note the revision with size 0
+```
+
+### 4. Upload the charms and release to edge
+
+```bash
+resource_rev=<revision from step 3>
+for c in dist/*.charm; do
+  charmcraft upload --name "$charm" --release latest/edge --resource "node-exporter:$resource_rev" "$c"
+done
+charmcraft status "$charm"   # every base/arch on latest/edge shows the new revision
+```
+
+`make resource=node-exporter:<rev> upload` does the same straight to `latest/stable`, but
+only for the `.charm` files it builds locally (the host's architecture).
+
+### 5. Test from edge
+
+```bash
+juju deploy ubuntu --base ubuntu@26.04
+juju deploy huntdatacenter-prometheus-node-exporter prometheus-node-exporter --channel latest/edge
+juju integrate prometheus-node-exporter ubuntu
+juju status   # application version 1.13.1, "Running on port 9100"
+```
+
+Existing deployments upgrade with `juju refresh prometheus-node-exporter --channel latest/edge`.
+If a unit then blocks with `node-exporter resource is not a node_exporter binary for this
+machine`, or still runs an older version, it has an operator-attached binary; attach an empty
+file as shown in [node_exporter binary](#node_exporter-binary).
+
+### 6. Promote to stable
+
+```bash
+charmcraft promote --name "$charm" --from-channel latest/edge --to-channel latest/stable
+charmcraft status "$charm"
+```
+
 ### Copyright
 
 * James Beedy (c) 2017 <jamesbeedy@gmail.com>
