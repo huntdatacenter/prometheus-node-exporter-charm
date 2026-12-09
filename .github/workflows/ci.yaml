@@ -2,79 +2,85 @@ name: ci
 on:
   push:
     branches: master
+    tags: ['v*']
   pull_request:
     branches: master
+permissions:
+  contents: read
 jobs:
   lint:
-    runs-on: ubuntu-18.04
+    runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v1
-      - uses: actions/setup-python@v1
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
-          python-version: '3.x'
+          python-version: '3.12'
       - run: pip install tox
       - name: Run linter
-        run: make lint
-  build:
-    runs-on: ubuntu-18.04
+        run: tox -e lint
+  unit:
+    runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v1
-      - uses: actions/setup-python@v1
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
-          python-version: '3.7.x'
+          python-version: '3.12'
       - run: pip install tox
-      - name: Build charm
-        run: make build
-      - name: Upload charm artifact
-        uses: actions/upload-artifact@v1
-        with:
-          name: charm
-          path: /tmp/charm-builds/prometheus-node-exporter
-  test:
-    runs-on: ubuntu-18.04
-    needs: build
+      - name: Run unit tests
+        run: tox -e unit
+  build:
+    # charmcraft builds each architecture natively, so arm64 needs an arm64 runner.
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    needs: [lint, unit]
     strategy:
       fail-fast: false
       matrix:
-        juju_channel:
-          - 2.7/stable
-          - 2.8/stable
-        test_bundles:
-          - xenial-bundle
-          - bionic-bundle
-          - focal-bundle
+        base: ['22.04', '24.04', '26.04']
+        arch: [amd64, arm64]
     steps:
-      - uses: actions/checkout@v1
-      - uses: actions/setup-python@v1
-        with:
-          python-version: '3.7.x'
-      - run: pip install tox
-      - name: Download charm artifact
-        uses: actions/download-artifact@v1
-        with:
-          name: charm
-          path: /tmp/charm-builds/prometheus-node-exporter
-      # Workarounds for https://github.com/actions/upload-artifact/issues/38
-      - run: chmod +x -R /tmp/charm-builds/prometheus-node-exporter/bin
-      - run: chmod +x -R /tmp/charm-builds/prometheus-node-exporter/hooks
+      - uses: actions/checkout@v7
       - name: Set up LXD
+        uses: canonical/setup-lxd@v0.1.2
+      - name: Install charmcraft
+        run: sudo snap install charmcraft --classic
+      - name: Build charm
+        run: charmcraft pack --verbose --platform ubuntu@${{ matrix.base }}:${{ matrix.arch }}
+      - name: Upload charm artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: charm-ubuntu-${{ matrix.base }}-${{ matrix.arch }}
+          path: ./*.charm
+          if-no-files-found: error
+  release:
+    # Push a tag like v1.13.1-1 to publish the charms as a GitHub Release.
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    needs: build
+    permissions:
+      contents: write
+    steps:
+      - name: Download charm artifacts
+        uses: actions/download-artifact@v8
+        with:
+          pattern: charm-*
+          path: dist
+          merge-multiple: true
+      - name: Checksums
+        working-directory: dist
         run: |
-          sudo usermod --append --groups lxd $(whoami)
-          sudo su $(whoami) -c 'lxd init --auto'
-          sudo su $(whoami) -c 'lxc network set lxdbr0 ipv6.address none'
-      - name: Set up juju
+          ls -la
+          test "$(ls *.charm | wc -l)" -eq 6
+          sha256sum *.charm > SHA256SUMS
+          cat SHA256SUMS
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
         run: |
-          sudo snap install juju --classic --channel=${{ matrix.juju_channel }}
-          sudo su $(whoami) -c 'juju bootstrap localhost --no-gui'
-      - name: Fetch node_exporter
-        run: |
-          wget -O node_exporter.tar.gz \
-            "https://github.com/prometheus/node_exporter/releases/download/v1.1.2/node_exporter-1.1.2.linux-amd64.tar.gz"
-          tar --extract --file=node_exporter.tar.gz node_exporter-1.1.2.linux-amd64/node_exporter
-          mv node_exporter-1.1.2.linux-amd64/node_exporter /tmp/node_exporter
-          rm -rf node_exporter-1.1.2.linux-amd64 node_exporter.tar.gz
-      - name: Run tests
-        run: make test-${{ matrix.test_bundles }}
-      - name: Display juju debug log on failure
-        run: juju debug-log --lines 100
-        if: failure()
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/*.charm dist/SHA256SUMS --clobber
+          else
+            gh release create "$TAG" dist/*.charm dist/SHA256SUMS \
+              --title "$TAG" --generate-notes --verify-tag
+          fi

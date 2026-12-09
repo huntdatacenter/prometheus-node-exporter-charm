@@ -1,0 +1,22 @@
+default-base: ubuntu@26.04/stable
+relations:
+- - prometheus-node-exporter:prometheus-target
+  - prometheus:target
+- - prometheus-node-exporter:juju-info
+  - ubuntu:juju-info
+- - prometheus-node-exporter:juju-info
+  - app:juju-info
+applications:
+  prometheus:
+    charm: prometheus2
+    channel: latest/stable
+    base: ubuntu@22.04/stable
+    num_units: 1
+  prometheus-node-exporter:
+    charm: ../../prometheus-node-exporter_ubuntu@26.04-amd64.charm
+  ubuntu:
+    charm: ubuntu
+    num_units: 1
+  app:
+    charm: ubuntu
+    num_units: 1
